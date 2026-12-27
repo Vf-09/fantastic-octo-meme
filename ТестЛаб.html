@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ТестЛаб — Память на максимуме</title>
+<style>
+:root{--ink:#1f2937;--muted:#5b6b7b;--bg:#eef2f5;--card:#ffffff;--accent:#0e7490;--accent-d:#0a5a70;--coral:#e2604a;--ok:#2e7d32;--warn:#b26a00;}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:"PT Sans",Arial,sans-serif;background:var(--bg);color:var(--ink);font-size:17px;line-height:1.5}
+header{background:var(--accent);color:#fff;padding:14px 20px;display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+header h1{font-size:24px;letter-spacing:.3px}
+header span{font-size:14px;opacity:.85}
+main{max-width:760px;margin:0 auto;padding:18px 16px 60px}
+.screen{display:none;animation:fade .4s ease}
+.screen.active{display:block}
+@keyframes fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion: reduce){.screen{animation:none}}
+.card{background:var(--card);border:1px solid #d7dee4;border-radius:10px;padding:20px;margin-bottom:16px}
+h2{font-size:21px;margin-bottom:10px;color:var(--accent-d)}
+p{margin-bottom:10px}
+.small{font-size:14px;color:var(--muted)}
+label{display:block;font-weight:bold;margin:12px 0 4px}
+input,select{font:inherit;padding:8px 10px;border:1px solid #b9c4cc;border-radius:8px;width:100%;max-width:320px;background:#fff}
+input:focus,select:focus,button:focus-visible{outline:3px solid #7cc3d8;outline-offset:1px}
+button{font:inherit;font-weight:bold;color:#fff;background:var(--accent);border:none;border-radius:8px;padding:11px 20px;cursor:pointer;margin-top:12px;transition:background .2s}
+button:hover{background:var(--accent-d)}
+button.ghost{background:#fff;color:var(--accent-d);border:1px solid var(--accent)}
+button.ghost:hover{background:#e6f4f8}
+button:disabled{background:#9db3bd;cursor:default}
+.bigpad{display:flex;justify-content:center;align-items:center;min-height:190px;border:2px dashed #b9c4cc;border-radius:10px;margin:14px 0;font-size:44px;font-weight:bold}
+.bigpad.go{border-color:var(--ok);background:#e8f5e9;color:var(--ok);cursor:pointer}
+.bigpad.early{border-color:var(--coral);background:#fdecea;color:var(--coral)}
+.word{font-size:46px;font-weight:bold;letter-spacing:2px}
+.btnrow{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.btnrow button{margin-top:6px;padding:12px 26px}
+.chip{display:inline-block;padding:3px 10px;border-radius:20px;font-size:13px;color:#fff;margin:2px}
+.grid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;max-width:420px;margin:12px auto}
+.cell{aspect-ratio:1;border:1px solid #b9c4cc;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:bold;background:#fff;cursor:pointer;transition:background .15s}
+.cell:hover{background:#e6f4f8}
+.cell.done{background:#cfe8f3;color:#5b7f8f;cursor:default}
+.cell.err{background:#fdecea;color:var(--coral)}
+.stat{display:flex;gap:10px;flex-wrap:wrap;margin:10px 0}
+.stat div{background:#fff;border:1px solid #d7dee4;border-radius:8px;padding:8px 14px}
+.stat b{font-size:20px;display:block}
+table{border-collapse:collapse;width:100%;margin-top:8px}
+th,td{border:1px solid #d7dee4;padding:7px 9px;text-align:left;font-size:15px}
+th{background:#e6f4f8}
+nav.menu button{display:block;width:100%;text-align:left;margin-top:10px;padding:14px 16px}
+nav.menu button .sub{display:block;font-weight:normal;font-size:14px;opacity:.85}
+.ok-msg{color:var(--ok);font-weight:bold}
+.err-msg{color:var(--coral);font-weight:bold}
+svg.ic{vertical-align:-3px;margin-right:6px}
+</style>
+</head>
+<body>
+<header>
+<h1>ТестЛаб</h1>
+<span>проект «Память на максимуме» · четыре теста когнитивных форматов предъявления</span>
+</header>
+<main>
+
+<!-- ЭКРАН 1: участник -->
+<section id="scr-welcome" class="screen active">
+<div class="card">
+<h2>Кто вы?</h2>
+<p>Введите код участника (его выдаёт организатор) и укажите возраст. Данные хранятся только на вашем устройстве.</p>
+<label for="pid">Код участника</label>
+<input id="pid" placeholder="Например, А-07">
+<label for="page">Возраст, лет</label>
+<input id="page" type="number" min="6" max="99" placeholder="Например, 14">
+<label for="psex">Пол</label>
+<select id="psex"><option value="">— не указан —</option><option value="ж">женский</option><option value="м">мужской</option></select>
+<p class="small" id="order-hint"></p>
+<button id="btn-start">Начать сессию</button>
+<p id="welcome-msg"></p>
+</div>
+</section>
+
+<!-- ЭКРАН 2: меню -->
+<section id="scr-menu" class="screen">
+<div class="card">
+<h2>Порядок тестов назначен автоматически</h2>
+<p>Ваш порядок (латинский квадрат, 1-й срез):</p>
+<nav class="menu" id="menu-list"></nav>
+<p class="small">Проходите тесты по порядку. В конце откроется сводка, которую можно скачать файлом для исследователя.</p>
+<button class="ghost" id="btn-to-results">Перейти к сводке</button>
+</div>
+</section>
+
+<!-- ЭКРАН: инструкция перед тестом -->
+<section id="scr-instr" class="screen">
+<div class="card">
+<h2 id="instr-title"></h2>
+<p id="instr-text"></p>
+<button id="btn-instr-go">Понятно, начинаем</button>
+</div>
+</section>
+
+<!-- ЭКРАН: простая реакция -->
+<section id="scr-rt" class="screen">
+<div class="card">
+<h2>Простая реакция</h2>
+<p>Ждите. Как только круг станет <b>зелёным</b> — нажмите (или коснитесь) его как можно быстрее. Если нажать раньше — попытка не засчитывается. Всего <b>5 попыток</b>.</p>
+<div class="bigpad" id="rt-pad">ЖДИТЕ</div>
+<p id="rt-status" class="small">Нажмите «Старт», чтобы начать.</p>
+<button id="btn-rt-start">Старт</button>
+</div>
+</section>
+
+<!-- ЭКРАН: Струп -->
+<section id="scr-stroop" class="screen">
+<div class="card">
+<h2>Струп-тест</h2>
+<p>Смотрите на <b>цвет чернил</b> слова, а не на его смысл. Нажмите кнопку цвета, которым написано слово. Всего <b>24 слова</b>, отвечайте быстро.</p>
+<div class="bigpad"><span class="word" id="stroop-word"></span></div>
+<div class="btnrow">
+<button data-ink="#d33" style="background:#d33">красный</button>
+<button data-ink="#2277cc" style="background:#2277cc">синий</button>
+<button data-ink="#2a9d4a" style="background:#2a9d4a">зелёный</button>
+</div>
+<p id="stroop-status" class="small"></p>
+</div>
+</section>
+
+<!-- ЭКРАН: n-back -->
+<section id="scr-nback" class="screen">
+<div class="card">
+<h2>N-back (2-back)</h2>
+<p>Буквы появляются по одной каждые 2,5 секунды. Нажимайте «Совпадение», если текущая буква <b>такая же, как две назад</b>. Всего <b>20 букв</b>.</p>
+<div class="bigpad" id="nb-letter"></div>
+<div class="btnrow"><button id="btn-nb-hit">Совпадение</button></div>
+<div class="stat"><div>Показано: <b id="nb-shown">0</b>/20</div></div>
+<p id="nb-status" class="small"></p>
+<button id="btn-nb-start">Старт</button>
+</div>
+</section>
+
+<!-- ЭКРАН: Шульте -->
+<section id="scr-schulte" class="screen">
+<div class="card">
+<h2>Таблица Шульте</h2>
+<p>Найдите числа от <b>1 до 25</b> по порядку и нажимайте их как можно быстрее. Ошибочные нажатия считаются. Таймер пойдёт с первого нажатия.</p>
+<div class="grid" id="sch-grid"></div>
+<div class="stat"><div>Найдено: <b id="sch-next">1</b>/25</div><div>Время: <b id="sch-time">—</b> с</div><div>Ошибки: <b id="sch-err">0</b></div></div>
+<p id="sch-status" class="small"></p>
+</div>
+</section>
+
+<!-- ЭКРАН: результаты -->
+<section id="scr-results" class="screen">
+<div class="card">
+<h2>Сводка сессии</h2>
+<p class="small" id="res-meta"></p>
+<table id="res-table"><thead><tr><th>Тест</th><th>Показатели</th></tr></thead><tbody></tbody></table>
+<p id="res-msg" class="ok-msg"></p>
+<button id="btn-export">Скачать результаты (CSV)</button>
+<button class="ghost" id="btn-reset">Новая сессия</button>
+</div>
+</section>
+
+</main>
+<script>
+"use strict";
+var TESTS = [
+ {id:"rt", name:"Простая реакция", sub:"Скорость ответа на сигнал, 5 попыток"},
+ {id:"stroop", name:"Струп-тест", sub:"Интерференция цвета и смысла, 24 слова"},
+ {id:"nback", name:"N-back (2-back)", sub:"Рабочая память, 20 букв"},
+ {id:"schulte", name:"Таблица Шульте", sub:"Переключение внимания, числа 1–25"}
+];
+// латинский квадрат 4x4: порядок тестов зависит от кода участника
+var SQUARE = [[0,1,2,3],[1,2,3,0],[2,3,0,1],[3,0,1,2]];
+var P = {id:"", age:"", sex:"", order:0, done:{}, data:{}};
+var curTest = null;
+
+function show(id){
+  var s=document.querySelectorAll(".screen");
+  for(var i=0;i<s.length;i++) s[i].classList.remove("active");
+  document.getElementById(id).classList.add("active");
+  window.scrollTo(0,0);
+}
+function setText(id,t){document.getElementById(id).textContent=t;}
+function setTextHTML(id,t){document.getElementById(id).innerHTML=t;}
+function finishTest(id,data){
+  P.done[id]=true; P.data[id]=data;
+  saveState();
+  var all = TESTS.every(function(t){return P.done[t.id];});
+  if(all){ show("scr-results"); renderResults(); }
+  else { show("scr-menu"); renderMenu(); }
+}
+function saveState(){ try{ localStorage.setItem("testlab_session", JSON.stringify(P)); }catch(e){} }
+function loadState(){ try{ return JSON.parse(localStorage.getItem("testlab_session")); }catch(e){ return null; } }
+
+// ---------- экран участника ----------
+setTextHTML("order-hint","Порядок тестов назначается латинским квадратом: участники с разными номерами проходят тесты в разной очередности — так исключается эффект порядка.");
+document.getElementById("btn-start").addEventListener("click", function(){
+  var id=document.getElementById("pid").value.trim();
+  var age=document.getElementById("page").value;
+  if(!id){ setTextHTML("welcome-msg",""); var m=document.getElementById("welcome-msg"); m.className="err-msg"; m.textContent="Введите код участника."; return; }
+  if(!age || +age<6 || +age>99){ var m2=document.getElementById("welcome-msg"); m2.className="err-msg"; m2.textContent="Укажите возраст от 6 до 99."; return; }
+  var saved=loadState();
+  if(saved && saved.id===id){ P=saved; }
+  else{
+    P={id:id, age:age, sex:document.getElementById("psex").value,
+       order:SQUARE[(id.replace(/[^0-9]/g,"")||"7").slice(-1)%4], done:{}, data:{}};
+    saveState();
+  }
+  renderMenu(); show("scr-menu");
+});
+
+// ---------- меню ----------
+function renderMenu(){
+  var nav=document.getElementById("menu-list"); nav.innerHTML="";
+  TESTS.forEach(function(t,i){
+    var b=document.createElement("button");
+    var n=i+1;
+    b.textContent=n+". "+t.name;
+    var s=document.createElement("span"); s.className="sub";
+    s.textContent=(P.done[t.id]?"Выполнен ✓ ":"")+t.sub;
+    b.appendChild(s);
+    b.addEventListener("click", function(){ startInstr(t.id); });
+    nav.appendChild(b);
+  });
+}
+document.getElementById("btn-to-results").addEventListener("click", function(){ renderResults(); show("scr-results"); });
+
+// ---------- инструкции ----------
+var INSTR={
+ rt:"Тест измеряет скорость простой сенсомоторной реакции. Ждите сигнал; когда круг станет зелёным — нажимайте немедленно. Не нажимайте заранее: попытка с преждевременным нажатием повторяется.",
+ stroop:"На экране появляется название цвета, написанное одним из трёх цветов чернил. Ваша задача — выбрать ЦВЕТ ЧЕРНИЛ, а не то, что написано словом. Отвечайте быстро и точно.",
+ nback:"Последовательно показываются буквы. Нажимайте «Совпадение», только если текущая буква совпадает с той, что была две позиции назад. Не совпадает — не нажимайте ничего до следующей буквы.",
+ schulte:"В таблице 25 чисел. Находите их по порядку от 1 до 25 и нажимайте. Старайтесь не совершать ошибок и работать в ровном темпе."
+};
+function startInstr(id){
+  curTest=id;
+  var t=TESTS.filter(function(x){return x.id===id;})[0];
+  setText("instr-title", t.name);
+  setText("instr-text", INSTR[id]);
+  show("scr-instr");
+}
+document.getElementById("btn-instr-go").addEventListener("click", function(){
+  if(curTest==="rt") initRT();
+  else if(curTest==="stroop") initStroop();
+  else if(curTest==="nback") initNB();
+  else if(curTest==="schulte") initSch();
+});
+
+// ---------- простая реакция ----------
+var rt={state:"idle", t0:0, trials:[], wait:null, n:0};
+function initRT(){ rt={state:"idle",t0:0,trials:[],wait:null,n:0}; setText("rt-status","Нажмите «Старт», чтобы начать."); setTextHTML("rt-pad","ЖДИТЕ"); document.getElementById("rt-pad").className="bigpad"; show("scr-rt"); }
+document.getElementById("btn-rt-start").addEventListener("click", function(){
+  this.style.display="none"; rt.state="wait"; rt.n++;
+  setText("rt-status","Попытка "+rt.n+" из 5. Ждите зелёного сигнала…");
+  setTextHTML("rt-pad","ЖДИТЕ"); document.getElementById("rt-pad").className="bigpad";
+  rt.wait=setTimeout(function(){
+    rt.state="go"; rt.t0=performance.now();
+    var pad=document.getElementById("rt-pad"); pad.className="bigpad go"; pad.textContent="ЖМИ!";
+  }, 1500+Math.random()*2500);
+});
+document.getElementById("rt-pad").addEventListener("click", function(){
+  if(rt.state==="wait"){ // преждевременно
+    clearTimeout(rt.wait); rt.state="idle";
+    this.className="bigpad early"; this.textContent="РАНО!";
+    setText("rt-status","Слишком рано — попытка не засчитана. Нажмите «Старт» ещё раз.");
+    document.getElementById("btn-rt-start").style.display="inline-block";
+    return;
+  }
+  if(rt.state!=="go") return;
+  var rtt=Math.round((performance.now()-rt.t0)*10)/10;
+  rt.trials.push(rtt); rt.state="idle";
+  setText("rt-status","Реакция: "+rtt+" мс. Попыток сделано: "+rt.trials.length+" из 5.");
+  this.className="bigpad"; this.textContent=rtt+" мс";
+  if(rt.trials.length>=5){
+    var sorted=rt.trials.slice().sort(function(a,b){return a-b;});
+    var med=(sorted[1]+sorted[2])/2;
+    finishTest("rt",{trials:rt.trials, median_ms:med});
+  } else {
+    document.getElementById("btn-rt-start").style.display="inline-block";
+  }
+});
+
+// ---------- Струп ----------
+var COLORS=["#d33","#2277cc","#2a9d4a"];
+var CNAME={["#d33"]:"красный","#2277cc":"синий","#2a9d4a":"зелёный"};
+var WORDS=["КРАСНЫЙ","СИНИЙ","ЗЕЛЁНЫЙ"];
+var st={i:0,t0:0,trials:[]};
+function initStroop(){
+  st={i:0,t0:0,trials:[]}; setText("stroop-status","Нажимайте цвет чернил.");
+  show("scr-stroop"); nextStroop();
+}
+function nextStroop(){
+  if(st.i>=24){ var rt2=st.trials.filter(function(t){return t.ok;}).map(function(t){return t.ms;}).sort(function(a,b){return a-b;});
+    var med=rt2.length? (rt2.length%2? rt2[(rt2.length-1)/2] : (rt2[rt2.length/2-1]+rt2[rt2.length/2])/2) : 0;
+    var errors=st.trials.filter(function(t){return !t.ok;}).length;
+    finishTest("stroop",{trials:st.trials, median_ms:med, errors:errors, incongruent_median_ms:medIncong(st.trials)});
+    return;
+  }
+  var word=WORDS[Math.floor(Math.random()*3)];
+  var ink; var congruent=Math.random()<0.5;
+  if(congruent) ink=COLORS[WORDS.indexOf(word)];
+  else{ do{ ink=COLORS[Math.floor(Math.random()*3)]; } while(ink===COLORS[WORDS.indexOf(word)]); }
+  st.cur={word:word, ink:ink, congruent:congruent};
+  var w=document.getElementById("stroop-word"); w.textContent=word; w.style.color=ink;
+  st.t0=performance.now(); st.i++;
+}
+function medIncong(trials){ var a=trials.filter(function(t){return t.congruent===false&&t.ok;}).map(function(t){return t.ms;}).sort(function(x,y){return x-y;});
+  return a.length? (a.length%2? a[(a.length-1)/2] : (a[a.length/2-1]+a[a.length/2])/2) : 0; }
+document.querySelectorAll("#scr-stroop .btnrow button").forEach(function(b){
+  b.addEventListener("click", function(){
+    if(!st.cur) return;
+    var ms=Math.round((performance.now()-st.t0)*10)/10;
+    var ok=(b.getAttribute("data-ink")===st.cur.ink);
+    st.trials.push({word:st.cur.word, ink:CNAME[st.cur.ink], congruent:st.cur.congruent, ms:ms, ok:ok});
+    setText("stroop-status","Слово "+st.i+" из 24. Ошибок: "+st.trials.filter(function(t){return !t.ok;}).length+".");
+    st.cur=null; nextStroop();
+  });
+});
+
+// ---------- N-back ----------
+var NB_LETTERS=["Б","К","М","Н","Р","С","Т"];
+var nb={seq:[], i:0, timer:null, shown:0, hits:0, fa:0, misses:0, targetHits:0, clicks:{}};
+function initNB(){
+  nb={seq:[],i:0,timer:null,shown:0,hits:0,fa:0,misses:0,targetHits:0,clicks:{}};
+  var seq=[]; var nTargets=6;
+  for(var i=0;i<20;i++){
+    if(i>=2 && seq.filter(function(s,idx){return idx>=2 && s===seq[idx-2];}).length<nTargets && Math.random()<0.4) seq.push(seq[i-2]);
+    else{ var L; do{ L=NB_LETTERS[Math.floor(Math.random()*NB_LETTERS.length)]; } while(i>=2 && L===seq[i-2]); seq.push(L); }
+  }
+  nb.seq=seq; setText("nb-shown","0"); setText("nb-status","");
+  document.getElementById("btn-nb-start").style.display="inline-block";
+  document.getElementById("nb-letter").textContent="•";
+  show("scr-nback");
+}
+document.getElementById("btn-nb-start").addEventListener("click", function(){
+  this.style.display="none"; stepNB();
+});
+document.getElementById("btn-nb-hit").addEventListener("click", function(){
+  if(nb.shown<1||nb.shown>nb.seq.length) return;
+  nb.clicks[nb.shown]=true;
+});
+function stepNB(){
+  if(nb.shown>=nb.seq.length){ endNB(); return; }
+  nb.shown++;
+  var L=nb.seq[nb.shown-1];
+  document.getElementById("nb-letter").textContent=L;
+  setText("nb-shown", nb.shown);
+  nb.timer=setTimeout(stepNB, 2500);
+}
+function endNB(){
+  clearTimeout(nb.timer);
+  for(var i=3;i<=20;i++){
+    var target=nb.seq[i-1]===nb.seq[i-3];
+    var clicked=!!nb.clicks[i];
+    if(target){ nb.targetHits++; if(clicked) nb.hits++; else nb.misses++; }
+    else if(clicked) nb.fa++;
+  }
+  finishTest("nback",{letters:nb.seq, clicks:nb.clicks, hits:nb.hits, misses:nb.misses, false_alarms:nb.fa, targets:nb.targetHits});
+}
+
+// ---------- Шульте ----------
+var sc={next:1, t0:null, errors:0};
+function shuffled(){ var a=[]; for(var i=1;i<=25;i++)a.push(i);
+  for(var j=a.length-1;j>0;j--){ var k=Math.floor(Math.random()*(j+1)); var t=a[j]; a[j]=a[k]; a[k]=t; } return a; }
+function initSch(){
+  sc={next:1,t0:null,errors:0};
+  var g=document.getElementById("sch-grid"); g.innerHTML="";
+  shuffled().forEach(function(n){
+    var c=document.createElement("div"); c.className="cell"; c.textContent=n;
+    c.addEventListener("click", function(){ clickSch(c,n); });
+    g.appendChild(c);
+  });
+  setText("sch-next","1"); setText("sch-time","—"); setText("sch-err","0");
+  setText("sch-status","Начинайте с числа 1.");
+  show("scr-schulte");
+}
+function clickSch(cell,n){
+  if(sc.next>25) return;
+  if(sc.t0===null) sc.t0=performance.now();
+  if(n===sc.next){
+    cell.classList.add("done"); sc.next++;
+    setText("sch-next", Math.min(sc.next,25));
+    var el=Math.round((performance.now()-sc.t0)/100)/10;
+    setText("sch-time", el);
+    if(sc.next>25){
+      var total=Math.round((performance.now()-sc.t0)/100)/10;
+      finishTest("schulte",{total_s:total, errors:sc.errors, pace_s:Math.round(total/25*100)/100});
+    }
+  } else {
+    sc.errors++; setText("sch-err", sc.errors);
+    cell.classList.add("err");
+    setTimeout(function(){cell.classList.remove("err");},300);
+  }
+}
+
+// ---------- результаты ----------
+function renderResults(){
+  setText("res-meta","Участник "+P.id+", возраст "+P.age+", пол "+(P.sex||"— не указан")+", порядок тестов: "+P.order.map(function(i){return TESTS[i].name;}).join(" → ")+".");
+  var tb=document.querySelector("#res-table tbody"); tb.innerHTML="";
+  TESTS.forEach(function(t){
+    var tr=document.createElement("tr"); 
+    var td1=document.createElement("td"); td1.textContent=t.name; tr.appendChild(td1);
+    var td2=document.createElement("td");
+    td2.textContent = P.data[t.id] ? describe(t.id, P.data[t.id]) : "не выполнен";
+    tr.appendChild(td2); tb.appendChild(tr);
+  });
+  setText("res-msg", TESTS.every(function(t){return P.done[t.id];}) ? "Все четыре теста выполнены — сессия завершена. Отправьте файл исследователю." : "Сессия не завершена: пройдите оставшиеся тесты.");
+}
+function describe(id,d){
+  if(id==="rt") return "Медиана: "+d.median_ms+" мс; попытки: "+d.trials.join(", ")+" мс";
+  if(id==="stroop") return "Медиана верных ответов: "+d.median_ms+" мс; ошибок: "+d.errors+" из 24";
+  if(id==="nback") return "Целей: "+d.targets+"; попаданий: "+d.hits+"; пропусков: "+d.misses+"; ложных тревог: "+d.false_alarms;
+  if(id==="schulte") return "Время: "+d.total_s+" с; ошибок: "+d.errors+"; темп: "+d.pace_s+" с/число";
+  return "";
+}
+document.getElementById("btn-export").addEventListener("click", function(){
+  var rows=[["participant","age","sex","test","metric1","metric2","metric3","metric4"]];
+  TESTS.forEach(function(t){
+    var d=P.data[t.id];
+    if(!d) return;
+    if(t.id==="rt") rows.push([P.id,P.age,P.sex,"reaction_time",d.median_ms,"мс медиана",d.trials.join("|"),""]);
+    if(t.id==="stroop") rows.push([P.id,P.age,P.sex,"stroop",d.median_ms,"мс медиана",d.errors,"ошибок"]);
+    if(t.id==="nback") rows.push([P.id,P.age,P.sex,"nback_2",d.hits+"/"+d.targets,"попадания/цели",d.false_alarms,"ложные тревоги"]);
+    if(t.id==="schulte") rows.push([P.id,P.age,P.sex,"schulte",d.total_s,"секунды",d.errors,"ошибок"]);
+  });
+  var csv="\ufeff"+rows.map(function(r){return r.join(";");}).join("\r\n");
+  var blob=new Blob([csv],{type:"text/csv;charset=utf-8"});
+  var a=document.createElement("a"); a.href=URL.createObjectURL(blob);
+  a.download="testlab_"+(P.id||"участник")+".csv"; a.click();
+});
+document.getElementById("btn-reset").addEventListener("click", function(){
+  localStorage.removeItem("testlab_session");
+  P={id:"",age:"",sex:"",order:0,done:{},data:{}};
+  document.getElementById("pid").value=""; document.getElementById("page").value="";
+  show("scr-welcome");
+});
+</script>
+</body>
+</html>
